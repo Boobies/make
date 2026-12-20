@@ -62,7 +62,8 @@ cover the choices specific to this implementation.
 - [Extensions](docs/EXTENSIONS.md) explains
   [metarules](docs/EXTENSIONS.md#metarules),
   [quoted pathnames](docs/EXTENSIONS.md#quoted-pathnames),
-  [`.ONESHELL`](docs/EXTENSIONS.md#running-a-recipe-in-one-shell) and
+  [`.ONESHELL`](docs/EXTENSIONS.md#running-a-recipe-in-one-shell),
+  [`export`](docs/EXTENSIONS.md#exporting-macros) and
   [`-d` tracing](docs/EXTENSIONS.md#debugging-builds).
 
 ## License

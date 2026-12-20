@@ -196,12 +196,14 @@ spelling of `$@` and `$%`.
   its original directory.
 - The `SHELL` macro selects the recipe interpreter. Its default comes
   from the system search path for `sh`. The inherited `SHELL` environment
-  variable is independent of the macro. A `!=` assignment uses the system
-  shell.
+  variable never selects the interpreter. Assigning the macro leaves
+  that variable unchanged unless the makefile explicitly exports `SHELL`.
+  A `!=` assignment uses the system shell.
 - When a makefile or `MAKEFLAGS` changes a macro inherited from the
-  environment, subsequent commands receive its updated value. A
-  new, ordinary makefile macro stays local to `make`. The special rules
-  for `SHELL`, `CURDIR` and `MAKEFLAGS` take precedence.
+  environment, subsequent commands receive its updated value. A new,
+  ordinary makefile macro stays local to `make` unless the makefile
+  [exports it](EXTENSIONS.md#exporting-macros). The special rules for
+  `SHELL`, `CURDIR` and `MAKEFLAGS` take precedence.
 
 ### Recursive make and MAKEFLAGS
 
@@ -297,8 +299,11 @@ prerequisites and no commands is skipped, as are phony targets.
 ### Inspecting a build
 
 `-p` prints macro definitions followed by rules in makefile syntax on
-standard output. It does not by itself suppress execution. As in
-`MAKEFLAGS`, `$()` protects leading blanks and `$$` preserves literal
+standard output. Exported macros appear with their usual definitions.
+The listing omits [`export` directives](EXTENSIONS.md#exporting-macros).
+Execution continues unless another option suppresses it.
+
+As in `MAKEFLAGS`, `$()` protects leading blanks and `$$` preserves literal
 dollar signs in immediate values. Rule headers retain their spelling
 after expansion. An exposed `#` introduced by expansion is printed as
 `"#"` to preserve the name and any pattern placeholder when read back.

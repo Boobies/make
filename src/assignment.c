@@ -71,7 +71,7 @@ bool read_definition(struct macros *macros, wchar_t *line, enum origin origin)
     struct expansion context = {0};
     wchar_t *name = expand(macros, skip_blanks(raw), &context);
     free(raw);
-    if (!portable_name(name, false))
+    if (!valid_name(name, NAME_MACRO))
         fatal(MSG_BAD_DEFINITION, line);
     define_macro(macros, name, skip_blanks(value), kind, origin);
     free(name);

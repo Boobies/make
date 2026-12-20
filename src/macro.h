@@ -17,6 +17,8 @@ struct macros {
     struct macro *items;
     size_t count;
     size_t capacity;
+    /* An export can precede the definition of its macro. */
+    struct words exports;
 };
 
 /* Names are borrowed from the targets and build plan. */
@@ -46,6 +48,12 @@ wchar_t *expand(struct macros *macros, const wchar_t *text, struct expansion *co
 size_t macro_span(const wchar_t *text, const wchar_t *delimiters);
 void refresh_environment(struct macros *macros, struct expansion *context);
 void set_environment(const wchar_t *name, const wchar_t *value);
+
+/* Restore the explicit exports after starting each command. */
+struct saved_variable;
+struct saved_variable *command_environment(struct macros *macros, struct expansion *context);
+void restore_exports(struct saved_variable *saved);
+
 void free_macros(struct macros *macros);
 
 #endif

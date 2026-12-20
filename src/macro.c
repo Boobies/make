@@ -65,8 +65,9 @@ void define_macro(struct macros *macros, const wchar_t *name, const wchar_t *val
     wchar_t *result = expand_now ? expand(macros, value, &context)
                                  : copy_text(value, wcslen(value));
     if (kind == ASSIGN_SHELL) {
-        refresh_environment(macros, &(struct expansion){0});
+        struct saved_variable *saved = command_environment(macros, &(struct expansion){0});
         wchar_t *captured = shell_value(result);
+        restore_exports(saved);
         free(result);
         result = captured;
     }
@@ -142,18 +143,15 @@ size_t macro_span(const wchar_t *text, const wchar_t *delimiters)
     return (size_t)(p - text);
 }
 
-static wchar_t *named_value(struct macros *macros, const wchar_t *name,
+static wchar_t *entry_value(struct macros *macros, struct macro *entry,
                             struct expansion *context)
 {
-    if (wcscmp(name, L"MAKE") == 0)
-        context->used_make = true;
-    struct macro *entry = find_macro(macros, name);
     if (!entry)
         return copy_text(L"", 0);
     if (entry->immediate)
         return copy_text(entry->value, wcslen(entry->value));
     if (entry->expanding)
-        fatal(MSG_MACRO_CYCLE, name);
+        fatal(MSG_MACRO_CYCLE, entry->name);
     entry->expanding = true;
     wchar_t *result = expand(macros, entry->value, context);
     entry->expanding = false;
@@ -305,8 +303,11 @@ static wchar_t *macro_value(struct macros *macros, const wchar_t *name,
                             struct expansion *context, const struct substitution *sub)
 {
     wchar_t *value = context->automatic ? automatic_value(context->automatic, name) : NULL;
-    if (!value)
-        value = named_value(macros, name, context);
+    if (!value) {
+        if (!wcscmp(name, L"MAKE"))
+            context->used_make = true;
+        value = entry_value(macros, find_macro(macros, name), context);
+    }
     if (sub) {
         wchar_t *replaced = substitute(value, sub);
         free(value);
@@ -367,27 +368,83 @@ wchar_t *expand(struct macros *macros, const wchar_t *text, struct expansion *co
     return take_text(&out);
 }
 
-void set_environment(const wchar_t *name, const wchar_t *value)
+static void set_variable(const char *key, const wchar_t *value)
 {
-    char *key = to_locale(name);
     char *bytes = to_locale(value);
     if (setenv(key, bytes, 1))
         fatal(MSG_PATH_ERROR, key, strerror(errno));
     free(bytes);
+}
+
+void set_environment(const wchar_t *name, const wchar_t *value)
+{
+    char *key = to_locale(name);
+    set_variable(key, value);
     free(key);
+}
+
+static bool updates_environment(const struct macro *m)
+{
+    return (m->origin == ORIGIN_MAKEFILE || m->origin == ORIGIN_MAKEFLAGS) &&
+           (m->inherited || !wcscmp(m->name, L"MAKEFLAGS")) && wcscmp(m->name, L"SHELL");
 }
 
 void refresh_environment(struct macros *macros, struct expansion *context)
 {
     for (size_t i = 0; i < macros->count; ++i) {
         struct macro *m = &macros->items[i];
-        if (m->origin != ORIGIN_MAKEFILE && m->origin != ORIGIN_MAKEFLAGS)
+        if (!updates_environment(m))
             continue;
-        if ((!m->inherited && wcscmp(m->name, L"MAKEFLAGS")) || !wcscmp(m->name, L"SHELL"))
-            continue;
-        wchar_t *value = named_value(macros, m->name, context);
+        wchar_t *value = entry_value(macros, m, context);
         set_environment(m->name, value);
         free(value);
+    }
+}
+
+struct saved_variable {
+    char *key, *value;
+    struct saved_variable *next;
+};
+
+/* popen() and the recipe launcher both inherit environ. Apply explicit
+   exports only for the command, so they cannot affect make's own lookups
+   (for example PROJECTDIR) or a restarted makefile parse. */
+struct saved_variable *command_environment(struct macros *macros, struct expansion *context)
+{
+    refresh_environment(macros, context);
+    struct saved_variable *saved = NULL;
+    for (size_t i = 0; i < macros->exports.count; ++i) {
+        const wchar_t *name = macros->exports.items[i];
+        struct macro *m = find_macro(macros, name);
+        if (!m || updates_environment(m))
+            continue;
+        struct saved_variable *entry = malloc(sizeof *entry);
+        if (!entry)
+            fatal(MSG_MEMORY);
+        entry->key = to_locale(name);
+        const char *old = getenv(entry->key);
+        entry->value = old ? strdup(old) : NULL;
+        if (old && !entry->value)
+            fatal(MSG_MEMORY);
+        entry->next = saved;
+        saved = entry;
+        wchar_t *value = entry_value(macros, m, context);
+        set_variable(entry->key, value);
+        free(value);
+    }
+    return saved;
+}
+
+void restore_exports(struct saved_variable *saved)
+{
+    while (saved) {
+        struct saved_variable *next = saved->next;
+        if (saved->value ? setenv(saved->key, saved->value, 1) : unsetenv(saved->key))
+            fatal(MSG_PATH_ERROR, saved->key, strerror(errno));
+        free(saved->key);
+        free(saved->value);
+        free(saved);
+        saved = next;
     }
 }
 
@@ -398,5 +455,6 @@ void free_macros(struct macros *macros)
         free(macros->items[i].value);
     }
     free(macros->items);
+    free_words(&macros->exports);
     *macros = (struct macros){0};
 }

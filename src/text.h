@@ -46,6 +46,8 @@ void add_word(struct words *words, const wchar_t *text);
 void free_words(struct words *words);
 bool contains_word(const struct words *words, const wchar_t *text);
 const wchar_t *skip_blanks(const wchar_t *text);
-bool portable_name(const wchar_t *text, bool pathname);
+
+enum name_kind { NAME_MACRO, NAME_SUFFIX, NAME_PATHNAME };
+bool valid_name(const wchar_t *text, enum name_kind kind);
 
 #endif

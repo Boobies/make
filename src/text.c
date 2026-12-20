@@ -186,14 +186,19 @@ void free_words(struct words *words)
     *words = (struct words){0};
 }
 
-bool portable_name(const wchar_t *text, bool pathname)
+bool valid_name(const wchar_t *text, enum name_kind kind)
 {
     static const wchar_t alphabet[] =
         L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-";
+    static const wchar_t *const extra[] = {
+        [NAME_MACRO] = L"",
+        [NAME_SUFFIX] = L"",
+        [NAME_PATHNAME] = L"/ \t\"#%"
+    };
     if (!*text)
         return false;
     for (; *text; ++text)
-        if (!wcschr(alphabet, *text) && !(pathname && wcschr(L"/ \t\"#%", *text)))
+        if (!wcschr(alphabet, *text) && !wcschr(extra[kind], *text))
             return false;
     return true;
 }

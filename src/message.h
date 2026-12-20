@@ -143,6 +143,9 @@ enum message {
     TRACE_TOUCH,
     TRACE_TOUCHED,
     TRACE_SKIP_PHONY,
+
+    MSG_EXPORT_EMPTY,
+    MSG_EXPORT_NAME,
 };
 
 struct rule;

@@ -23,10 +23,16 @@ struct input {
     size_t capacity;
 };
 
+/* Match the literal keyword in column one, before macro expansion. */
+static bool starts_directive(const wchar_t *line, const wchar_t *keyword)
+{
+    size_t length = wcslen(keyword);
+    return !wcsncmp(line, keyword, length) && iswblank((wint_t)line[length]);
+}
+
 static bool is_include(const wchar_t *line)
 {
-    const wchar_t *directive = line + (*line == L'-');
-    return !wcsncmp(directive, L"include", 7) && iswblank((wint_t)directive[7]);
+    return starts_directive(line + (*line == L'-'), L"include");
 }
 
 /* Leave escaped newlines intact until we know whether this is a command. */
@@ -126,7 +132,7 @@ static bool suffix_name(const wchar_t *name)
         return false;
     size_t length = wcslen(name);
     wchar_t *plain = copy_text(name, length - (name[length - 1] == L'~'));
-    bool valid = portable_name(plain, false);
+    bool valid = valid_name(plain, NAME_SUFFIX);
     free(plain);
     return valid;
 }
@@ -420,6 +426,29 @@ static void include_files(struct parser *parser, wchar_t *line, const struct inp
     free(expanded);
 }
 
+static void export_names(struct macros *macros, wchar_t *names)
+{
+    fold_continuations(names);
+    wchar_t *expanded = expand(macros, names, &(struct expansion){0});
+    const wchar_t *p = skip_blanks(expanded);
+    if (!*p)
+        fatal(MSG_EXPORT_EMPTY);
+    while (*p) {
+        const wchar_t *start = p;
+        while (*p && !iswblank((wint_t)*p))
+            ++p;
+        wchar_t *name = copy_text(start, (size_t)(p - start));
+        if (!valid_name(name, NAME_MACRO))
+            fatal(MSG_EXPORT_NAME, name);
+        if (contains_word(&macros->exports, name))
+            free(name);
+        else
+            push_word(&macros->exports, name);
+        p = skip_blanks(p);
+    }
+    free(expanded);
+}
+
 static void parse_line(struct parser *parser, wchar_t *line, const struct input *input)
 {
     if (*line == L'\t' && parser->rule_path) {
@@ -436,6 +465,10 @@ static void parse_line(struct parser *parser, wchar_t *line, const struct input 
 
     finish_rule(parser);
     wchar_t *hash = cut_comment(line);
+    if (starts_directive(line, L"export") || !wcscmp(line, L"export")) {
+        export_names(&parser->make->macros, line + 6);
+        return;
+    }
     if (read_definition(&parser->make->macros, line, ORIGIN_MAKEFILE))
         return;
     if (hash)

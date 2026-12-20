@@ -25,6 +25,7 @@ check: make tests/macros
 	sh tests/cli.sh "$(CURDIR)/make"
 	sh tests/metarules.sh "$(CURDIR)/make"
 	sh tests/oneshell.sh "$(CURDIR)/make"
+	sh tests/export.sh "$(CURDIR)/make"
 	sh tests/debug.sh "$(CURDIR)/make"
 
 tests/macros: tests/macros.c src/macro.o src/assignment.o src/text.o src/message.o

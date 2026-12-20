@@ -68,7 +68,7 @@ struct target *get_target(struct make *make, const wchar_t *name)
 
 static bool valid_part(const wchar_t *name, bool member)
 {
-    bool valid = portable_name(name, true);
+    bool valid = valid_name(name, NAME_PATHNAME);
     if (valid && member) {
         size_t length = wcslen(name);
         valid = length > 2 && !wcscmp(name + length - 2, L".o");

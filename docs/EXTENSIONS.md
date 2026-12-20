@@ -2,12 +2,14 @@
 
 These extensions are available even when `.POSIX:` is the first line of
 a makefile. The [POSIX rationale](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/make.html#tag_20_76_18)
-discusses the features. The details below are specific to this implementation.
+and [Future Directions](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/make.html#tag_20_76_19)
+discuss these features. The details below are specific to this implementation.
 
 - [Metarules](#metarules) describe families of targets with `%`.
 - [Quoted pathnames](#quoted-pathnames) let a name contain blanks, `#`,
   a literal `%` or a double quote.
 - [`.ONESHELL`](#running-a-recipe-in-one-shell) runs a recipe as one script.
+- [`export`](#exporting-macros) passes selected macros to child processes.
 - [`-d`](#debugging-builds) explains how `make` chooses rules and decides
   what to rebuild.
 
@@ -413,6 +415,73 @@ Once several lines form a single shell program, an individual line can
 be part of a loop, a quoted string or a here-document. Stripping prefixes
 from later lines could change the data. A single set of prefixes also
 lets the shell evaluate the complete program under one error policy.
+
+## Exporting macros
+
+Use `export` followed by one or more macro names to put their values in
+the environment of recipe commands and subsequent `!=` assignments.
+
+```makefile
+MODE = debug
+OUT = build/$(MODE)
+export MODE OUT
+
+show:
+	@printf '%s\n' "$$MODE" "$$OUT"
+```
+
+Running `make show` prints `debug` and `build/debug`. The doubled dollar
+signs pass the variable references to the shell. If you add `MODE = release`
+at the end of the makefile, the same recipe prints `release` and
+`build/release`.
+
+### Names and values
+
+Like [`include`](IMPLEMENTATION.md#include-files), `export` must appear
+literally in column one followed by a blank. `make` recognizes the
+directive before looking for a rule or assignment. A tabbed `export`
+in a recipe is a command for the shell.
+
+`make` expands the list when it reads the directive, splits it at blanks
+and validates each field as a macro name. For example, `export $(NAMES) CC`
+takes the names in `NAMES` at that point and adds `CC`. An empty list is
+an error. Comments and continued lines work as in macro definitions.
+Repeated directives combine and duplicate names have no further effect.
+
+| Input | Meaning |
+| --- | --- |
+| `export:` | A rule for the target `export`. |
+| `export=value` | A definition of the macro `export`. |
+| `export other:` or `export :` | The names `other:` and `:` contain a colon, which this implementation currently disallows in macro names. |
+| `export = value` or `export MODE=debug` | The names `=` and `MODE=debug` contain a forbidden equal sign. |
+
+Write assignments on separate lines from `export` directives. If a recipe
+refers to a variable by name, choose a name the shell accepts.
+
+`make` expands each exported value when it runs a command. An export
+can precede a definition and leaves `?=` free to supply a default.
+An undefined name stays absent from the environment. A defined macro
+with an empty value supplies an empty variable. Delayed values can
+use internal macros such as `$@` in recipes.
+
+### Special macros and recursive make
+
+- `export SHELL` passes the current `SHELL` macro to commands. Without
+  this directive, assigning `SHELL` leaves the inherited environment
+  value unchanged. A `!=` assignment still runs through the system shell.
+- `export MAKEFLAGS` passes the current value, even when it is empty.
+  The directive leaves the option list and its encoding unchanged.
+- A recursive `make` receives ordinary exports through the environment.
+  Its own makefile can override them unless `-e` applies. The normal
+  [rules for `MAKEFLAGS`](IMPLEMENTATION.md#recursive-make-and-makeflags)
+  still apply to command-line definitions.
+
+### Rationale
+
+Recording the names separately from their definitions keeps assignment
+precedence intact. Adding the definitions to `MAKEFLAGS` would give
+them precedence over a child makefile's own settings. The environment
+lets the child use them as defaults.
 
 ## Debugging builds
 

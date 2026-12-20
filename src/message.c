@@ -55,6 +55,8 @@ static const char *const english[] = {
     [MSG_UNCLOSED_PATH] = "unterminated quoted pathname",
     [MSG_INFERENCE_LIMIT] = "inference for '%ls' exceeds %u consecutive steps",
     [MSG_INCLUDE_DEPTH] = "including '%s' exceeds the include nesting limit of %u",
+    [MSG_EXPORT_EMPTY] = "export requires at least one macro name",
+    [MSG_EXPORT_NAME] = "invalid macro name in export directive: %ls",
 
     [TRACE_BUILTINS] = "Loading built-in rules",
     [TRACE_NO_BUILTINS] = "Skipping built-in rules (-r)",

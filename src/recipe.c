@@ -33,11 +33,12 @@ static pid_t invoke_shell(struct make *make, const wchar_t *command, struct expa
     char *program = to_locale(shell);
     char *bytes = to_locale(command);
     free(shell);
-    refresh_environment(&make->macros, context);
+    struct saved_variable *saved = command_environment(&make->macros, context);
     char *base = strrchr(program, '/');
     char *args[] = { base ? base + 1 : program, recipe->ignore ? "-c" : "-ec", "--", bytes, NULL };
     pid_t pid;
     int error = spawn_shell(&pid, program, args, make->pool, recursive);
+    restore_exports(saved);
     free(program);
     free(bytes);
     if (error) {

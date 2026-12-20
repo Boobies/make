@@ -351,14 +351,30 @@ The assignment to `output` and the loop share a shell. The file `report`
 contains `one` and `two` on separate lines.
 
 Repeated declarations accumulate. An empty list anywhere makes the
-setting global. A pattern uses the same [matching rules](#writing-patterns)
-as a metarule and matches the name being built. Here `main.c` runs in one
-shell whether its recipe comes from an explicit rule, a metarule or a
-suffix rule. Its prerequisites keep their own settings.
+setting global. Each target's prerequisites keep their own settings.
 
 `.ONESHELL` cannot have a recipe and never becomes the default goal.
 If requested as a target, it builds the named prerequisites and skips
 patterns. With the declarations above, `make .ONESHELL` builds `report`.
+
+### Scope of target patterns
+
+**`.ONESHELL` matches the name being built.** The same
+[matching rules](#writing-patterns) apply whether an explicit rule, a
+metarule or a suffix rule supplies the recipe. Before using a broad
+pattern, check that every recipe for a matching target works as a single
+script. In particular, [prefixes on later lines](#prefixes-and-execution)
+become literal shell input.
+
+For example, `.ONESHELL: %.o` groups the recipe for `item.o` whether
+`make` [selects](#selecting-a-recipe) `%.o: %.c` or `%.o: %.s`. It also
+groups the recipe for `build/item.o` when the more specific metarule
+`build/%.o: src/%.c` wins.
+
+To limit grouping to object files under `build/`, replace `.ONESHELL: %.o`
+with `.ONESHELL: build/%.o`. Adding the narrower declaration leaves the
+broader one in effect. The narrower pattern still covers `build/item.o`
+if `make` uses the general rule `%.o: %.c` to build it from `build/item.c`.
 
 ### Prefixes and execution
 
